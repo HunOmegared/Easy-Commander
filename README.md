@@ -107,6 +107,15 @@ A `MTCP.CFG` for fixed addresses looks like this:
     NETMASK 255.255.255.0
     GATEWAY 192.168.1.1
 
+**The packet interrupt must be the same in both places.** The number after the packet
+driver's name (`0x60` above) and the `PACKETINT` line of `MTCP.CFG` have to match;
+mTCP only looks at the interrupt written in its config. If they differ you get "no
+packet driver" or a DHCP time-out, and it can look as if it "works in 86Box but not on
+real hardware" when the two setups simply use different numbers. Some drivers print the
+interrupt they took when they load, and some pick one themselves if you give none, so
+read the driver's start-up message. Keep the number in one place (a `SET PKTINT=0x60`
+in the batch file that starts the driver and writes `MTCP.CFG` does that).
+
 **5. Start Easy Commander:**
 
     EC
@@ -248,6 +257,20 @@ download itself unless the fast CRC32 loop (F9) is used.
 * Memory use: while the program runs, F1 shows the free conventional memory;
   compare it with the value `MEM` reports before starting `EC`. An earlier build
   used about 286 KB; later builds use roughly 16 KB more (bigger write buffer).
+
+* Folders: **F5 copies folders recursively, in both directions, and empty folders are
+  created too** (an empty folder on the host becomes an empty folder on the DOS side,
+  and the other way round). A folder that already exists is merged into, never replaced.
+* Names, download: DOS can only show 8.3 names, so the host gives long names a short
+  `BASE~N.EXT` form (`Program Files` → `PROGRA~1`). A name that is already a valid 8.3
+  name keeps it; if two names would collide they get `~1`, `~2` ... in a fixed order, and
+  names that differ only in case count as the same name. The numbers belong to the
+  folder as it is now: if files are added or removed on the host, a long name may get
+  another number next time, so do not rely on `~N` staying the same.
+* Names, upload: the DOS side sends plain 8.3 names (always upper case). A file that
+  already exists in the inbox is never overwritten ("already exists", the transfer goes
+  on with the rest). On a Linux host, whose file system tells upper and lower case
+  apart, `A.TXT` and an old `a.txt` are two different files.
 
 ## Roadmap
 

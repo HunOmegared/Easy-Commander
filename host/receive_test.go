@@ -915,3 +915,31 @@ func TestResumeChecksTheWholeFile(t *testing.T) {
 		t.Fatalf("bad crc: %s", end)
 	}
 }
+
+// Empty folders are made, existing folders are merged into, and a name that differs only in case
+// is a different name for the host (DOS always sends upper case).
+func TestEmptyFoldersAndMerge(t *testing.T) {
+	h, port := startRx(t, InboxConfig{Reserve: 0}, nil)
+	os.MkdirAll(filepath.Join(h.rx.cfg.Dir, "OLD"), 0o755)
+	os.WriteFile(filepath.Join(h.rx.cfg.Dir, "OLD", "KEEP.TXT"), []byte("keep"), 0o644)
+	c := dial(t, port)
+	files := []fakeFile{fd("EMPTYD"), fd("OLD"), ff("OLD\\NEW.TXT", "new"), fd("DEEP"), fd("DEEP\\ER"), fd("DEEP\\ER\\STILLEMP")}
+	n, total := counts(files)
+	c.send(fmt.Sprintf(`OFFER %d %d \`, n, total))
+	if st := c.status(); st != "OK" {
+		t.Fatalf("offer: %s", st)
+	}
+	if end := c.serve(files); end != "END 1 0 0" {
+		t.Fatalf("end: %s", end)
+	}
+	for _, d := range []string{"EMPTYD", "DEEP/ER/STILLEMP"} {
+		if st, err := os.Stat(filepath.Join(h.rx.cfg.Dir, d)); err != nil || !st.IsDir() {
+			t.Errorf("empty folder %s was not made", d)
+		}
+	}
+	for f, want := range map[string]string{"OLD/KEEP.TXT": "keep", "OLD/NEW.TXT": "new"} {
+		if b, _ := os.ReadFile(filepath.Join(h.rx.cfg.Dir, f)); string(b) != want {
+			t.Errorf("%s = %q", f, b)
+		}
+	}
+}
