@@ -248,6 +248,9 @@ download itself unless the fast CRC32 loop (F9) is used.
 
 ## Good to know
 
+* Copying many small files (hundreds or thousands) is limited by the DOS disk, not by the
+  network: without a disk cache every file creation searches the folder on disk. Load
+  `SMARTDRV` first (1000 files: minutes without it, about 30 s with it in 86Box).
 * The client only sees DOS 8.3 names; the host maps long names to
   `BASE~1.EXT` style names.
 * The host search is a broadcast: it does not cross routers, and hosts started
