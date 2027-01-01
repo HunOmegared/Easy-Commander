@@ -37,7 +37,7 @@ timeout 60 "$B/t_upload" || status=1
 echo "=== t_image (EC_UPLOAD + fake disk) ==="
 g++ -std=gnu++11 -w -DEC_UPLOAD -DEC_FAKE_DISK -I"$HERE/stubs" -I"$B" -o "$B/t_image" "$HERE/t_image.cpp"
 timeout 60 "$B/t_image" || status=1
-for t in t_download t_local t_discovery t_crc t_view t_mask; do
+for t in t_download t_local t_discovery t_crc t_view t_mask t_many; do
   echo "=== $t ==="
   g++ -std=gnu++11 -w -I"$HERE/stubs" -I"$B" -o "$B/$t" "$HERE/$t.cpp"
   timeout 60 "$B/$t" || status=1

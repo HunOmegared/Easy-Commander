@@ -61,7 +61,7 @@ typedef unsigned long  u32;
 
 #define SCR_W       80
 #define LIST_ROWS   20            // file rows inside a panel
-#define MAX_ITEMS   300           // per folder
+#define MAX_ITEMS   2000          // most items per folder (fewer if memory is short, see ItemCap)
 
 // Colours (background in the high nibble)
 #define A_BORDER    0x1B
@@ -313,26 +313,36 @@ static int itemLess( const Item *a, const Item *b ) {
   return strcmp( a->name, b->name ) < 0;
 }
 
+// How many items a panel really holds: MAX_ITEMS, or less when the memory for three
+// lists of that size was not there at start-up.
+static int ItemCap = MAX_ITEMS;
+
 // Folders first, then by name.  A leading ".." stays on top.
+// (Shell sort: a long folder listing must not take minutes on an 8088.)
 static void sortItems( Panel *p ) {
 
   int start = 0;
   if ( (p->count > 0) && (strcmp( p->items[0].name, ".." ) == 0) ) start = 1;
 
-  for ( int i = start + 1; i < p->count; i++ ) {
-    Item t = p->items[i];
-    int j = i - 1;
-    while ( (j >= start) && itemLess( &t, &p->items[j] ) ) {
-      p->items[j+1] = p->items[j];
-      j--;
+  int n = p->count - start;
+  Item *a = p->items + start;
+
+  for ( int gap = n / 2; gap > 0; gap = (gap == 2) ? 1 : (int)(gap / 2.2) ) {
+    for ( int i = gap; i < n; i++ ) {
+      Item t = a[i];
+      int j = i;
+      while ( (j >= gap) && itemLess( &t, &a[j - gap] ) ) {
+        a[j] = a[j - gap];
+        j -= gap;
+      }
+      a[j] = t;
     }
-    p->items[j+1] = t;
   }
 }
 
 static void addItem( Panel *p, const char *name, u8 isDir, u32 size, u16 date, u16 time ) {
 
-  if ( p->count >= MAX_ITEMS ) {
+  if ( p->count >= ItemCap ) {
     p->truncated = 1;
     return;
   }
@@ -997,7 +1007,7 @@ static void drawPanel( Panel *p, int x0, int active ) {
     sprintf( buf, "Selected: %d item(s), %lu bytes", n, bytes );
   }
   else if ( p->truncated ) {
-    sprintf( buf, "Too many items, first %d shown", MAX_ITEMS );
+    sprintf( buf, "Too many items, first %d shown", ItemCap );
   }
   else if ( p->count > 0 ) {
     Item *it = &p->items[p->cur];
@@ -5063,9 +5073,14 @@ int main( int argc, char *argv[] ) {
   }
 
   Rx          = (uint8_t *)malloc( RX_SIZE );
-  Left.items  = (Item *)malloc( MAX_ITEMS * sizeof( Item ) );
-  Right.items = (Item *)malloc( MAX_ITEMS * sizeof( Item ) );
-  TmpItems    = (Item *)malloc( MAX_ITEMS * sizeof( Item ) );
+  for ( ItemCap = MAX_ITEMS; ItemCap >= 300; ItemCap = (ItemCap > 600) ? ItemCap / 2 : ((ItemCap > 300) ? 300 : 299) ) {
+    Left.items  = (Item *)malloc( ItemCap * sizeof( Item ) );
+    Right.items = (Item *)malloc( ItemCap * sizeof( Item ) );
+    TmpItems    = (Item *)malloc( ItemCap * sizeof( Item ) );
+    if ( Left.items && Right.items && TmpItems ) break;
+    free( Left.items ); free( Right.items ); free( TmpItems );
+    Left.items = Right.items = TmpItems = NULL;
+  }
   TreeBuf     = (uint8_t *)malloc( TREE_BUF_SIZE );
   CrcBuf      = (uint8_t *)malloc( 4096 );
   DiskBuf     = (char *)malloc( DISK_BUF_SIZE );     // optional: without it the default buffering is used

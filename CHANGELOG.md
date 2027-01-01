@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1
+
+* **Folders with many files:** a folder panel now holds up to 2000 items (it was 300 and the
+  rest were silently dropped). If memory is short at start-up the limit is lowered
+  automatically. The sort is now a shell sort, so long listings stay fast on slow PCs.
+
 ## 1.1
 
 Two-way transfer, security first. The download side works as before.
